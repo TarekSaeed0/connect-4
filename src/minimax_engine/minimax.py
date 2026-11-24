@@ -1,8 +1,7 @@
-
 from __future__ import annotations
 
 import time
-from typing import Any, Generic, TypeVar
+from typing import Any, TypeVar
 
 from .config import SearchConfig
 from .game import Game
@@ -12,15 +11,14 @@ from .node import SearchNode, SearchResult
 State = TypeVar("State")
 Move = TypeVar("Move")
 
-# Named infinity constant used for alpha-beta window initialisation.
+# Named infinity constant used for alpha-beta window initialization.
 # Using a named constant avoids magic literals and makes the initial
-# window [−∞, +∞] self-documenting.
+# window [-∞, +∞] self-documenting.
 _INF: float = float("inf")
 
 
-class Minimax(Generic[State, Move]):
-    """Minimax search engine with optional alpha-beta pruning.
-    """
+class Minimax[State, Move]:
+    """Minimax search engine with optional alpha-beta pruning."""
 
     def __init__(
         self,
@@ -37,8 +35,7 @@ class Minimax(Generic[State, Move]):
     # ------------------------------------------------------------------
 
     def best_move(self, state: State) -> SearchResult:
-        """Run the search from *state* and return the best move + metadata.
-        """
+        """Run the search from *state* and return the best move + metadata."""
         self._nodes_expanded: int = 0
 
         root_node: SearchNode | None = None
@@ -48,9 +45,7 @@ class Minimax(Generic[State, Move]):
                 is_max=self._game.is_max_turn(state),
                 depth=0,
                 state_str=(
-                    self._game.state_to_str(state)
-                    if self._cfg.record_states
-                    else ""
+                    self._game.state_to_str(state) if self._cfg.record_states else ""
                 ),
                 alpha=-_INF,
                 beta=_INF,
@@ -83,7 +78,7 @@ class Minimax(Generic[State, Move]):
     # Private recursive search
     # ------------------------------------------------------------------
 
-    def _search(
+    def _search(  # noqa: PLR0912
         self,
         state: State,
         depth: int,
@@ -167,8 +162,7 @@ class Minimax(Generic[State, Move]):
                     best_move = move
                 # Alpha update: MAX raises the floor
                 if self._cfg.use_alpha_beta:
-                    if best_val > alpha:
-                        alpha = best_val
+                    alpha = max(alpha, best_val)
                     # Beta cut-off: MIN already has a path ≤ beta, so MAX
                     # cannot improve further — prune remaining siblings.
                     # Condition: alpha >= beta means the current subtree
@@ -188,8 +182,7 @@ class Minimax(Generic[State, Move]):
                     best_move = move
                 # Beta update: MIN lowers the ceiling
                 if self._cfg.use_alpha_beta:
-                    if best_val < beta:
-                        beta = best_val
+                    beta = min(beta, best_val)
                     # Alpha cut-off: MAX already has a path ≥ alpha, so MIN
                     # cannot improve further — prune remaining siblings.
                     # Condition: beta <= alpha means the subtree value is at

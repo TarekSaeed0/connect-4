@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 
 from minimax_engine import Minimax, SearchConfig
-from tests.fakes import NimGame, NimHeuristic, NimState, KNOWN_VALUES
+from tests.minimax_engine.fakes import KNOWN_VALUES, NimGame, NimHeuristic, NimState
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -48,6 +48,7 @@ def root(n: int) -> NimState:
 # 1. Alpha-beta value == plain minimax value
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6])
 @pytest.mark.parametrize("k", [1, 2, 3, 4, 10])
 def test_alpha_beta_value_equals_plain_minimax(n: int, k: int) -> None:
@@ -64,6 +65,7 @@ def test_alpha_beta_value_equals_plain_minimax(n: int, k: int) -> None:
 # 2. Alpha-beta expands fewer or equal nodes
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6])
 @pytest.mark.parametrize("k", [1, 2, 3, 4, 10])
 def test_alpha_beta_expands_fewer_or_equal_nodes(n: int, k: int) -> None:
@@ -79,6 +81,7 @@ def test_alpha_beta_expands_fewer_or_equal_nodes(n: int, k: int) -> None:
 # ---------------------------------------------------------------------------
 # 3. Best move is correct on known positions (full-depth search)
 # ---------------------------------------------------------------------------
+
 
 def test_best_move_n1_max_wins() -> None:
     """With 1 stone, MAX must take it (take-1) and win."""
@@ -108,13 +111,14 @@ def test_best_move_n4_max_wins() -> None:
     """n=4: first player wins by taking 1 → leaves n=3 for opponent."""
     state = root(4)
     result = make_engine(k=10, alpha_beta=True).best_move(state)
-    assert result.best_move == 1       # take 1 leaves n=3 (losing for MIN)
+    assert result.best_move == 1  # take 1 leaves n=3 (losing for MIN)
     assert result.value == pytest.approx(1.0)
 
 
 # ---------------------------------------------------------------------------
 # 4. Depth limit respected — heuristic called at depth K
 # ---------------------------------------------------------------------------
+
 
 class _CountingHeuristic(NimHeuristic):
     """Extends NimHeuristic to count how many times evaluate() is called."""
@@ -157,6 +161,7 @@ def test_depth_limit_not_exceeded() -> None:
 # 5. Utility called at terminal states, not heuristic
 # ---------------------------------------------------------------------------
 
+
 class _TrackingHeuristic(NimHeuristic):
     """Records whether evaluate() was ever called."""
 
@@ -184,17 +189,20 @@ def test_utility_called_at_terminal_not_heuristic() -> None:
 # 6. SearchResult fields
 # ---------------------------------------------------------------------------
 
+
 def test_search_result_fields() -> None:
     """SearchResult must carry a valid best_move, non-negative counts, and timing."""
-    cfg = SearchConfig(max_depth=3, use_alpha_beta=True, build_tree=True, record_states=True)
+    cfg = SearchConfig(
+        max_depth=3, use_alpha_beta=True, build_tree=True, record_states=True
+    )
     engine = Minimax(GAME, HEURISTIC, cfg)
     result = engine.best_move(root(4))
 
     assert result.best_move is not None
     assert result.nodes_expanded >= 0
     assert result.time_sec >= 0.0
-    assert result.root is not None          # build_tree=True
-    assert result.root.value is not None    # root value is set
+    assert result.root is not None  # build_tree=True
+    assert result.root.value is not None  # root value is set
 
 
 def test_tree_not_built_when_disabled() -> None:
@@ -209,6 +217,7 @@ def test_tree_not_built_when_disabled() -> None:
 # 7. Terminal root state
 # ---------------------------------------------------------------------------
 
+
 def test_terminal_root_state() -> None:
     """When the root is already terminal, best_move should return None and utility."""
     terminal_state: NimState = (0, True)  # 0 stones, MAX to move → MIN won
@@ -216,13 +225,14 @@ def test_terminal_root_state() -> None:
     engine = Minimax(GAME, HEURISTIC, cfg)
     result = engine.best_move(terminal_state)
     assert result.best_move is None
-    assert result.value == pytest.approx(-1.0)   # MIN took last stone → MIN wins
+    assert result.value == pytest.approx(-1.0)  # MIN took last stone → MIN wins
     assert result.nodes_expanded == 0
 
 
 # ---------------------------------------------------------------------------
 # 8. Node count: alpha-beta strictly fewer nodes on a prunable tree
 # ---------------------------------------------------------------------------
+
 
 def test_alpha_beta_prunes_on_deep_tree() -> None:
     """For n=6, K=10, alpha-beta must expand strictly fewer nodes than plain minimax."""
@@ -237,6 +247,7 @@ def test_alpha_beta_prunes_on_deep_tree() -> None:
 # 9. Nodes_expanded counts interior nodes only
 # ---------------------------------------------------------------------------
 
+
 def test_nodes_expanded_counts_only_interior() -> None:
     """Leaf nodes (heuristic or terminal) must NOT be counted as expanded."""
     # n=1, K=10: root is expanded (count=1), child is terminal (not counted)
@@ -250,6 +261,7 @@ def test_nodes_expanded_counts_only_interior() -> None:
 # ---------------------------------------------------------------------------
 # 10. Known Nim values at large K match theory
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("n,expected", list(KNOWN_VALUES.items()))
 def test_known_nim_values(n: int, expected: float) -> None:

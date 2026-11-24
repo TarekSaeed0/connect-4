@@ -4,10 +4,16 @@ version = "0.1.0"
 description = "Connect 4 game where you play against an AI agent using minimax with alpha-beta pruning."
 readme = "README.md"
 authors = [
-    { name = "Tarek Saeed", email = "102486225+TarekSaeed0@users.noreply.github.com" }
+	{ name = "Tarek Saeed", email = "102486225+TarekSaeed0@users.noreply.github.com" },
 ]
 requires-python = ">=3.12"
 dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
 
 [tool.pyright]
 venvPath = "."
@@ -16,9 +22,19 @@ venv = ".venv"
 [tool.ruff.lint]
 extend-select = ["PL", "UP", "PERF", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
 [project.scripts]
 connect-4 = "connect_4:main"
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["connect_4", "minimax_engine"]

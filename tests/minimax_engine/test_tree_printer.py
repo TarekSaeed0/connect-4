@@ -17,14 +17,9 @@ Covered properties
 
 from __future__ import annotations
 
-import io
-
-import pytest
-
 from minimax_engine import Minimax, SearchConfig, TreePrinter, print_tree
 from minimax_engine.tree_printer import _PRUNED_MARKER
-from tests.fakes import NimGame, NimHeuristic
-
+from tests.minimax_engine.fakes import NimGame, NimHeuristic
 
 GAME = NimGame()
 HEURISTIC = NimHeuristic()
@@ -61,6 +56,7 @@ def _run_and_capture(
 # 1. Node header contains required fields
 # ---------------------------------------------------------------------------
 
+
 def test_header_contains_node_type() -> None:
     output = _run_and_capture(n=3, k=2, show_states=False)
     assert "MAX" in output or "MIN" in output
@@ -83,6 +79,7 @@ def test_header_contains_alpha_beta_value() -> None:
 # 2. Leaf source tag
 # ---------------------------------------------------------------------------
 
+
 def test_terminal_leaf_has_terminal_tag() -> None:
     """With large K, some leaves will be terminal → tag LEAF/TERMINAL."""
     output = _run_and_capture(n=3, k=10, show_states=False)
@@ -101,6 +98,7 @@ def test_heuristic_leaf_has_heuristic_tag() -> None:
 # 3. show_states=True includes state string
 # ---------------------------------------------------------------------------
 
+
 def test_show_states_true_includes_board() -> None:
     output = _run_and_capture(n=3, k=2, show_states=True)
     # NimGame.state_to_str includes "stones"
@@ -111,6 +109,7 @@ def test_show_states_true_includes_board() -> None:
 # 4. show_states=False excludes state string
 # ---------------------------------------------------------------------------
 
+
 def test_show_states_false_excludes_board() -> None:
     output = _run_and_capture(n=3, k=2, show_states=False)
     assert "stones" not in output
@@ -119,6 +118,7 @@ def test_show_states_false_excludes_board() -> None:
 # ---------------------------------------------------------------------------
 # 5. max_print_depth limits output
 # ---------------------------------------------------------------------------
+
 
 def test_max_print_depth_zero_shows_only_root() -> None:
     """With max_print_depth=0, only the root node is rendered."""
@@ -141,6 +141,7 @@ def test_max_print_depth_limits_depth() -> None:
 # 6. Pruned moves marker
 # ---------------------------------------------------------------------------
 
+
 def test_pruned_moves_appear_with_marker() -> None:
     """When alpha-beta prunes siblings, the ✂ PRUNED marker appears."""
     # n=4, k=4 with alpha-beta on a game that has known pruning
@@ -159,6 +160,7 @@ def test_no_pruned_marker_without_alpha_beta() -> None:
 # 7. None root prints notice, not crash
 # ---------------------------------------------------------------------------
 
+
 def test_none_root_prints_notice() -> None:
     lines: list[str] = []
     printer = TreePrinter(sink=lines.append)
@@ -170,6 +172,7 @@ def test_none_root_prints_notice() -> None:
 # ---------------------------------------------------------------------------
 # 8. Module-level print_tree convenience function
 # ---------------------------------------------------------------------------
+
 
 def test_module_level_print_tree() -> None:
     """The module-level print_tree() convenience function must not crash."""
@@ -185,6 +188,7 @@ def test_module_level_print_tree() -> None:
 # ---------------------------------------------------------------------------
 # 9. Root node value present in output
 # ---------------------------------------------------------------------------
+
 
 def test_root_value_in_output() -> None:
     """The root node's backed-up value must appear in the output."""

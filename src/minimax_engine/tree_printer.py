@@ -1,7 +1,6 @@
-
 from __future__ import annotations
 
-from typing import Callable, TextIO
+from collections.abc import Callable
 
 from .node import SearchNode
 
@@ -43,23 +42,15 @@ class TreePrinter:
     # ------------------------------------------------------------------
 
     def print_tree(self, root: SearchNode | None) -> None:
-        """Render *root* and its entire subtree to the configured sink.
-        """
+        """Render *root* and its entire subtree to the configured sink."""
         if root is None:
             self._sink("(Tree not recorded — set build_tree=True in SearchConfig)")
             return
         self._render_node(root, prefix="", is_last=True)
 
-    def _render_node(
-        self, node: SearchNode, prefix: str, is_last: bool
-    ) -> None:
-        """Recursively render *node* using box-drawing characters.
-
-        """
-        if (
-            self._max_print_depth is not None
-            and node.depth > self._max_print_depth
-        ):
+    def _render_node(self, node: SearchNode, prefix: str, is_last: bool) -> None:
+        """Recursively render *node* using box-drawing characters."""
+        if self._max_print_depth is not None and node.depth > self._max_print_depth:
             return
 
         connector = "└── " if is_last else "├── "
@@ -82,7 +73,7 @@ class TreePrinter:
         header = (
             f"{prefix}{connector}"
             f"[{node_type}] move={move_label}"
-            f"  α={alpha_str}  β={beta_str}"
+            f"  α={alpha_str}  β={beta_str}"  # noqa: RUF001
             f"  value={value_str}"
             f"{leaf_tag}"
         )
@@ -114,14 +105,14 @@ class TreePrinter:
 # Module-level convenience function
 # ------------------------------------------------------------------
 
+
 def print_tree(
     root: SearchNode | None,
     sink: Callable[[str], None] | None = None,
     show_states: bool = True,
     max_print_depth: int | None = None,
 ) -> None:
-    """Convenience wrapper: create a :class:`TreePrinter` and call it immediately.
-    """
+    """Convenience wrapper: create a :class:`TreePrinter` and call it immediately."""
     TreePrinter(
         sink=sink,
         show_states=show_states,
@@ -132,6 +123,7 @@ def print_tree(
 # ------------------------------------------------------------------
 # Private helpers
 # ------------------------------------------------------------------
+
 
 def _fmt_float(value: float) -> str:
     """Format a float, replacing ±infinity with readable symbols."""

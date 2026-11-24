@@ -13,7 +13,7 @@ are injected; this module imports nothing concrete.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 from .config import SearchConfig
 from .game import Game
@@ -50,7 +50,7 @@ class BenchmarkRow:
     value: float
 
 
-def benchmark(
+def benchmark[State, Move](  # noqa: PLR0913
     game: Game[State, Move],
     heuristic: Heuristic[State],
     state: State,

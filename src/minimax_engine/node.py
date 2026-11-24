@@ -1,11 +1,7 @@
-
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Literal
-
-
 
 _ROOT_LABEL = "<root>"
 
@@ -15,7 +11,6 @@ LeafSource = Literal["heuristic", "terminal"]
 
 @dataclass
 class SearchNode:
-
     move: str = _ROOT_LABEL
     is_max: bool = True
     depth: int = 0
@@ -26,7 +21,7 @@ class SearchNode:
     is_leaf: bool = False
     leaf_source: LeafSource | None = None
     pruned_moves: list[str] = field(default_factory=list)
-    children: list["SearchNode"] = field(default_factory=list)
+    children: list[SearchNode] = field(default_factory=list)
 
     @property
     def node_type(self) -> str:
@@ -43,7 +38,6 @@ class SearchNode:
 
 @dataclass
 class SearchResult:
-
     best_move: object  # actual Move type, kept generic
     value: float
     nodes_expanded: int

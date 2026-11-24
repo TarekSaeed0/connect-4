@@ -1,8 +1,6 @@
-
-
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass
@@ -46,6 +44,4 @@ class SearchConfig:
 
     def __post_init__(self) -> None:
         if self.max_depth < 1:
-            raise ValueError(
-                f"max_depth must be >= 1, got {self.max_depth!r}"
-            )
+            raise ValueError(f"max_depth must be >= 1, got {self.max_depth!r}")

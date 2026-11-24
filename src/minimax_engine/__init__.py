@@ -39,7 +39,7 @@ from .node import SearchNode, SearchResult
 from .stats import BenchmarkRow, benchmark, format_table
 from .tree_printer import TreePrinter, print_tree
 
-__all__ = [
+__all__ = [  # noqa: RUF022
     # Interfaces
     "Game",
     "Heuristic",

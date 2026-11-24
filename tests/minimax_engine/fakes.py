@@ -1,6 +1,6 @@
 """
-tests.fakes
-===========
+tests.minimax_engine.fakes
+=========================
 Minimal fake game and heuristic used exclusively for unit-testing the engine.
 
 **No real game is implemented here** — this is just enough logic to produce
