@@ -222,7 +222,7 @@ def _fmt_bound(v: float) -> str:
 
 
 def _short_move(label: str) -> str:
-    return "Root" if label == "<root>" else label.replace("column ", "col ")
+    return "Root" if label == "<root>" else label
 
 
 def _abbrev(n: int) -> str:
