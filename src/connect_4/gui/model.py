@@ -63,7 +63,10 @@ class Settings:
 
     def with_default_weights(self) -> Settings:
         return replace(
-            self, score_weight=100.0, window_weights=DEFAULT_WINDOW_WEIGHTS, center_weight=0.5
+            self,
+            score_weight=100.0,
+            window_weights=DEFAULT_WINDOW_WEIGHTS,
+            center_weight=0.5,
         )
 
 
@@ -78,12 +81,20 @@ def state_grid(state: Connect4State) -> list[list[int]]:
         row = []
         for c in range(COLS):
             bit = 1 << (c * (ROWS + 1) + r)
-            row.append(COMPUTER if state.max_bitboard & bit else HUMAN if state.min_bitboard & bit else EMPTY)
+            row.append(
+                COMPUTER
+                if state.max_bitboard & bit
+                else HUMAN
+                if state.min_bitboard & bit
+                else EMPTY
+            )
         grid.append(row)
     return grid
 
 
-def grid_to_state(grid: list[list[int]], max_score: int, min_score: int, is_max_turn: bool) -> Connect4State:
+def grid_to_state(
+    grid: list[list[int]], max_score: int, min_score: int, is_max_turn: bool
+) -> Connect4State:
     """Inverse of :func:`state_grid` (used to re-score boards stored as text)."""
     max_bb = min_bb = 0
     for top_row, row in enumerate(grid):
@@ -97,7 +108,9 @@ def grid_to_state(grid: list[list[int]], max_score: int, min_score: int, is_max_
     return Connect4State(max_bb, min_bb, is_max_turn, max_score, min_score)
 
 
-_STATE_RE = re.compile(r"^\[(?P<rows>[^\]]*)\]\s*MAX=(?P<max>\d+)\s*MIN=(?P<min>\d+)\s*$")
+_STATE_RE = re.compile(
+    r"^\[(?P<rows>[^\]]*)\]\s*MAX=(?P<max>\d+)\s*MIN=(?P<min>\d+)\s*$"
+)
 
 
 def parse_state_str(text: str) -> tuple[list[list[int]], int, int] | None:
@@ -109,7 +122,11 @@ def parse_state_str(text: str) -> tuple[list[list[int]], int, int] | None:
     if len(rows) != ROWS or any(len(r) != COLS for r in rows):
         return None
     symbols = {"X": COMPUTER, "O": HUMAN, ".": EMPTY}
-    return [[symbols[ch] for ch in row] for row in rows], int(match["max"]), int(match["min"])
+    return (
+        [[symbols[ch] for ch in row] for row in rows],
+        int(match["max"]),
+        int(match["min"]),
+    )
 
 
 def find_fours(grid: list[list[int]]) -> dict[int, list[list[Cell]]]:
@@ -122,7 +139,10 @@ def find_fours(grid: list[list[int]]) -> dict[int, list[list[Cell]]]:
                 continue
             for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
                 cells = [(r + i * dr, c + i * dc) for i in range(4)]
-                if all(0 <= rr < ROWS and 0 <= cc < COLS and grid[rr][cc] == owner for rr, cc in cells):
+                if all(
+                    0 <= rr < ROWS and 0 <= cc < COLS and grid[rr][cc] == owner
+                    for rr, cc in cells
+                ):
                     found[owner].append(cells)
     return found
 
@@ -169,19 +189,24 @@ class ExplainedHeuristic(Connect4Heuristic):
         for window in self.game.windows:
             a = (state.max_bitboard & window).bit_count()
             b = (state.min_bitboard & window).bit_count()
-            if a and not b and a < 4:  # noqa: PLR2004
+            if a and not b and a < 4:
                 counts_max[a] += 1
-            elif b and not a and b < 4:  # noqa: PLR2004
+            elif b and not a and b < 4:
                 counts_min[b] += 1
         windows = tuple(
-            (counts_max[n], counts_min[n], (counts_max[n] - counts_min[n]) * self.window_weight[n])
+            (
+                counts_max[n],
+                counts_min[n],
+                (counts_max[n] - counts_min[n]) * self.window_weight[n],
+            )
             for n in (1, 2, 3)
         )
 
         center_term = 0.0
-        for column, mask in enumerate(self.game._column_masks):  # noqa: SLF001
+        for column, mask in enumerate(self.game._column_masks):
             center_term += self._column_weight[column] * (
-                (state.max_bitboard & mask).bit_count() - (state.min_bitboard & mask).bit_count()
+                (state.max_bitboard & mask).bit_count()
+                - (state.min_bitboard & mask).bit_count()
             )
         total = score_term + sum(w[2] for w in windows) + center_term
         return Breakdown(False, diff, score_term, windows, center_term, total)
@@ -294,7 +319,9 @@ class GameSession:
 
         turn = self._push("computer", column, result, values)
         if self.settings.console_trace and result.root is not None:
-            print(f"\n=== Move {turn.ply}: computer search tree (K={self.settings.depth}) ===")
+            print(
+                f"\n=== Move {turn.ply}: computer search tree (K={self.settings.depth}) ==="
+            )
             TreePrinter(show_states=True).print_tree(result.root)
             print(
                 f"=== chose column {column + 1} | value {result.value:.2f} | "
@@ -314,12 +341,21 @@ class GameSession:
                 return True
         return False
 
-    def _push(self, player: str, column: int, search: SearchResult | None = None,
-              values: dict[int, float] | None = None) -> Turn:
+    def _push(
+        self,
+        player: str,
+        column: int,
+        search: SearchResult | None = None,
+        values: dict[int, float] | None = None,
+    ) -> Turn:
         before = self.state
         after = self.game.apply_move(before, column)
         turn = Turn(
-            ply=len(self.turns) + 1, player=player, column=column, before=before, after=after,
+            ply=len(self.turns) + 1,
+            player=player,
+            column=column,
+            before=before,
+            after=after,
             search=search,
             depth=self.settings.depth if search else None,
             alpha_beta=self.settings.use_alpha_beta if search else None,
@@ -345,7 +381,7 @@ def count_nodes(root: SearchNode) -> int:
 def principal_variation(root: SearchNode) -> frozenset[tuple[int, ...]]:
     """Paths (child-index tuples) along the line of best play the search chose."""
     path: tuple[int, ...] = ()
-    on_line = {path}
+    on_line: set[tuple[int, ...]] = {path}
     node = root
     while node.children and node.value is not None:
         for i, child in enumerate(node.children):
@@ -400,15 +436,21 @@ def run_benchmark(
     not distort the timings.
     """
     job = job or BenchmarkJob()
-    plan = [(k, ab) for k in range(1, max(ab_max_k, plain_max_k) + 1) for ab in (False, True)
-            if (ab and k <= ab_max_k) or (not ab and k <= plain_max_k)]
+    plan = [
+        (k, ab)
+        for k in range(1, max(ab_max_k, plain_max_k) + 1)
+        for ab in (False, True)
+        if (ab and k <= ab_max_k) or (not ab and k <= plain_max_k)
+    ]
     job.total, job.done = len(plan), 0
     rows: list[BenchmarkRow] = []
     for k, use_ab in plan:
         if job.cancel.is_set():
             break
         job.label = f"K = {k}, {'alpha-beta' if use_ab else 'plain minimax'}"
-        cfg = SearchConfig(max_depth=k, use_alpha_beta=use_ab, build_tree=False, record_states=False)
+        cfg = SearchConfig(
+            max_depth=k, use_alpha_beta=use_ab, build_tree=False, record_states=False
+        )
         engine = Minimax(session_game, heuristic, cfg)
         best = None
         for _ in range(max(1, repeats)):
@@ -416,8 +458,13 @@ def run_benchmark(
             if best is None or result.time_sec < best.time_sec:
                 best = result
         assert best is not None
-        row = BenchmarkRow(k=k, alpha_beta=use_ab, nodes_expanded=best.nodes_expanded,
-                           time_sec=best.time_sec, value=best.value)
+        row = BenchmarkRow(
+            k=k,
+            alpha_beta=use_ab,
+            nodes_expanded=best.nodes_expanded,
+            time_sec=best.time_sec,
+            value=best.value,
+        )
         rows.append(row)
         job.done += 1
         if on_row:

@@ -10,12 +10,14 @@ from .state import Connect4State
 class Connect4Heuristic(Heuristic[Connect4State]):
     """Static evaluation of a non-terminal Connect 4 position (MAX's view).
 
+    The difference between the MAX and MIN players for the following factors
+    is the heuristic.
     Factors:
-      1. Score difference: fours already completed (dominant term).
-      2. Open windows: 4-cell windows containing discs of only one player
+      - Score: fours already completed.
+      - Open windows: 4-cell windows containing discs of only one player
          (rest empty) are potential fours, weighted by how many discs they
-         hold (3 >> 2 >> 1). MAX's windows add, MIN's subtract.
-      3. Center control: discs in central columns belong to more windows.
+         hold (3 >> 2 >> 1).
+      - Center control: discs in central columns belong to more windows.
     """
 
     def __init__(
@@ -47,9 +49,9 @@ class Connect4Heuristic(Heuristic[Connect4State]):
             a = (state.max_bitboard & window).bit_count()
             b = (state.min_bitboard & window).bit_count()
             if a and not b:
-                value += self.window_weight[a] if a < 4 else 0  # noqa: PLR2004
+                value += self.window_weight[a] if a < 4 else 0
             elif b and not a:
-                value -= self.window_weight[b] if b < 4 else 0  # noqa: PLR2004
+                value -= self.window_weight[b] if b < 4 else 0
 
         for column, column_mask in enumerate(self.game._column_masks):
             value += self._column_weight[column] * (

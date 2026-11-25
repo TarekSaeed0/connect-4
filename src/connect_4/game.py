@@ -12,13 +12,18 @@ class Connect4Game(Game[Connect4State, int]):
     def __init__(self, max_starts: bool = False):
         self.max_starts = max_starts
 
+        # Masks that are 1 for the bits in a column (excluding bits in the sentinel row)
+        # and 0 everywhere else.
         self._column_masks = [
             ((1 << CONNECT_4_ROWS) - 1) << (c * (CONNECT_4_ROWS + 1))
             for c in range(CONNECT_4_COLUMNS)
         ]
+        # Mask that is 1 for the bottom row and 0 everywhere else.
         self._bottom_mask = [
             1 << (c * (CONNECT_4_ROWS + 1)) for c in range(CONNECT_4_COLUMNS)
         ]
+        # Masks that are 1 for the top bit in a column (the one right under the sentinel row)
+        # and 0 everywhere else, used for checking if a column is full.
         self._top_mask = [
             1 << (c * (CONNECT_4_ROWS + 1) + CONNECT_4_ROWS - 1)
             for c in range(CONNECT_4_COLUMNS)
@@ -40,7 +45,7 @@ class Connect4Game(Game[Connect4State, int]):
         return c * (CONNECT_4_ROWS + 1) + r
 
     def _build_windows(self) -> list[int]:
-        wins = []
+        windows = []
         for c in range(CONNECT_4_COLUMNS):
             for r in range(CONNECT_4_ROWS):
                 for dc, dr in ((0, 1), (1, 0), (1, 1), (1, -1)):
@@ -48,11 +53,11 @@ class Connect4Game(Game[Connect4State, int]):
                         0 <= c + 3 * dc < CONNECT_4_COLUMNS
                         and 0 <= r + 3 * dr < CONNECT_4_ROWS
                     ):
-                        m = 0
+                        mask = 0
                         for i in range(4):
-                            m |= 1 << self._index(c + i * dc, r + i * dr)
-                        wins.append(m)
-        return wins
+                            mask |= 1 << self._index(c + i * dc, r + i * dr)
+                        windows.append(mask)
+        return windows
 
     @override
     def get_moves(self, state: Connect4State) -> list[int]:
@@ -62,12 +67,11 @@ class Connect4Game(Game[Connect4State, int]):
 
     @override
     def apply_move(self, state: Connect4State, move: int) -> Connect4State:
-        """Drop a disc in column move and return the new state.
-
-        Adding the column's bottom bit to the occupancy mask makes the carry
-        ripple through the stacked discs and land on the first empty cell.
-        """
+        """Drop a disc in column move and return the new state."""
         mask = state.max_bitboard | state.min_bitboard
+
+        # Adding the column's bottom bit to the occupancy mask makes the carry
+        # ripple through the stacked discs and land on the first empty cell.
         bit = (mask + self._bottom_mask[move]) & self._column_masks[move]
         if not bit:
             raise ValueError(f"Column {move} is full")
@@ -129,7 +133,7 @@ class Connect4Game(Game[Connect4State, int]):
         return f"[{rows}] MAX={state.max_score} MIN={state.min_score}"
 
     def _new_fours(self, bitboard: int, bit: int) -> int:
-        """Count the connected-fours, in bitboard *p*, that contain *bit*.
+        """Count the connected-fours, in bitboard, that contain *bit*.
 
         For a shift d, `f` has a 1 at every start position s where cells
         s, s+d, s+2d, s+3d are all set. A four contains the new disc n iff its

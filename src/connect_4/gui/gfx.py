@@ -19,6 +19,9 @@ from dataclasses import dataclass, field, replace
 from html import escape
 from typing import Literal
 
+import flet as ft
+import flet.canvas as cv
+
 Anchor = Literal["start", "middle", "end"]
 Dash = tuple[float, float]  # (dash length, gap length)
 
@@ -136,7 +139,9 @@ class Scene:
         return self
 
 
-def triangle(cx: float, cy: float, size: float, *, up: bool) -> tuple[tuple[float, float], ...]:
+def triangle(
+    cx: float, cy: float, size: float, *, up: bool
+) -> tuple[tuple[float, float], ...]:
     """Vertices of the MAX (up) / MIN (down) triangle used by the tree."""
     s = size
     if up:
@@ -156,7 +161,9 @@ def _n(value: float) -> str:
     return text or "0"
 
 
-def _paint(fill: str | None, stroke: str | None, sw: float, dash: Dash | None = None) -> str:
+def _paint(
+    fill: str | None, stroke: str | None, sw: float, dash: Dash | None = None
+) -> str:
     parts = [f'fill="{fill}"' if fill else 'fill="none"']
     if stroke:
         parts.append(f'stroke="{stroke}" stroke-width="{_n(sw)}"')
@@ -235,13 +242,7 @@ def _dashed_segments(
 
 
 def to_flet_shapes(scene: Scene, scale: float = 1.0) -> list:
-    """Convert *scene* into ``flet.canvas`` shapes, uniformly scaled by *scale*.
-
-    Flet is imported lazily so the rest of the package (and its tests) work on
-    machines without a GUI toolkit.
-    """
-    import flet as ft
-    import flet.canvas as cv
+    """Convert *scene* into ``flet.canvas`` shapes, uniformly scaled by *scale*."""
 
     s = scale
     weights = {
@@ -270,9 +271,19 @@ def to_flet_shapes(scene: Scene, scale: float = 1.0) -> list:
 
     def line(x1, y1, x2, y2, color, width, dash=None) -> list:
         if dash is None:
-            return [cv.Line(x1=x1 * s, y1=y1 * s, x2=x2 * s, y2=y2 * s, paint=stroke_paint(color, width))]
+            return [
+                cv.Line(
+                    x1=x1 * s,
+                    y1=y1 * s,
+                    x2=x2 * s,
+                    y2=y2 * s,
+                    paint=stroke_paint(color, width),
+                )
+            ]
         return [
-            cv.Line(x1=a * s, y1=b * s, x2=c * s, y2=d * s, paint=stroke_paint(color, width))
+            cv.Line(
+                x1=a * s, y1=b * s, x2=c * s, y2=d * s, paint=stroke_paint(color, width)
+            )
             for a, b, c, d in _dashed_segments(x1, y1, x2, y2, dash)
         ]
 
@@ -281,23 +292,54 @@ def to_flet_shapes(scene: Scene, scale: float = 1.0) -> list:
         if isinstance(it, Rect):
             if it.fill:
                 shapes.append(
-                    cv.Rect(x=it.x * s, y=it.y * s, width=it.w * s, height=it.h * s,
-                            border_radius=it.r * s, paint=fill_paint(it.fill))
+                    cv.Rect(
+                        x=it.x * s,
+                        y=it.y * s,
+                        width=it.w * s,
+                        height=it.h * s,
+                        border_radius=it.r * s,
+                        paint=fill_paint(it.fill),
+                    )
                 )
             if it.stroke and it.dash is None:
                 shapes.append(
-                    cv.Rect(x=it.x * s, y=it.y * s, width=it.w * s, height=it.h * s,
-                            border_radius=it.r * s, paint=stroke_paint(it.stroke, it.sw))
+                    cv.Rect(
+                        x=it.x * s,
+                        y=it.y * s,
+                        width=it.w * s,
+                        height=it.h * s,
+                        border_radius=it.r * s,
+                        paint=stroke_paint(it.stroke, it.sw),
+                    )
                 )
             elif it.stroke:  # dashed outline = four dashed edges
                 x0, y0, x1, y1 = it.x, it.y, it.x + it.w, it.y + it.h
-                for a, b, c, d in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
+                for a, b, c, d in (
+                    (x0, y0, x1, y0),
+                    (x1, y0, x1, y1),
+                    (x1, y1, x0, y1),
+                    (x0, y1, x0, y0),
+                ):
                     shapes.extend(line(a, b, c, d, it.stroke, it.sw, it.dash))
         elif isinstance(it, Circle):
             if it.fill:
-                shapes.append(cv.Circle(x=it.cx * s, y=it.cy * s, radius=it.r * s, paint=fill_paint(it.fill)))
+                shapes.append(
+                    cv.Circle(
+                        x=it.cx * s,
+                        y=it.cy * s,
+                        radius=it.r * s,
+                        paint=fill_paint(it.fill),
+                    )
+                )
             if it.stroke:
-                shapes.append(cv.Circle(x=it.cx * s, y=it.cy * s, radius=it.r * s, paint=stroke_paint(it.stroke, it.sw)))
+                shapes.append(
+                    cv.Circle(
+                        x=it.cx * s,
+                        y=it.cy * s,
+                        radius=it.r * s,
+                        paint=stroke_paint(it.stroke, it.sw),
+                    )
+                )
         elif isinstance(it, Line):
             shapes.extend(line(it.x1, it.y1, it.x2, it.y2, it.stroke, it.sw, it.dash))
         elif isinstance(it, Curve):
@@ -306,8 +348,14 @@ def to_flet_shapes(scene: Scene, scale: float = 1.0) -> list:
                 cv.Path(
                     elements=[
                         cv.Path.MoveTo(x=it.x1 * s, y=it.y1 * s),
-                        cv.Path.CubicTo(cp1x=xm * s, cp1y=it.y1 * s, cp2x=xm * s, cp2y=it.y2 * s,
-                                        x=it.x2 * s, y=it.y2 * s),
+                        cv.Path.CubicTo(
+                            cp1x=xm * s,
+                            cp1y=it.y1 * s,
+                            cp2x=xm * s,
+                            cp2y=it.y2 * s,
+                            x=it.x2 * s,
+                            y=it.y2 * s,
+                        ),
                     ],
                     paint=stroke_paint(it.stroke, it.sw),
                 )
@@ -319,12 +367,20 @@ def to_flet_shapes(scene: Scene, scale: float = 1.0) -> list:
             if it.fill:
                 shapes.append(cv.Path(elements=elements, paint=fill_paint(it.fill)))
             if it.stroke:
-                shapes.append(cv.Path(elements=elements, paint=stroke_paint(it.stroke, it.sw)))
+                shapes.append(
+                    cv.Path(elements=elements, paint=stroke_paint(it.stroke, it.sw))
+                )
         elif isinstance(it, Label):
             shapes.append(
                 cv.Text(
-                    x=it.x * s, y=it.y * s, value=it.text,
-                    style=ft.TextStyle(size=it.size * s, color=it.color, weight=weights.get(it.weight, ft.FontWeight.W_400)),
+                    x=it.x * s,
+                    y=it.y * s,
+                    value=it.text,
+                    style=ft.TextStyle(
+                        size=it.size * s,
+                        color=it.color,
+                        weight=weights.get(it.weight, ft.FontWeight.W_400),
+                    ),
                     alignment=anchors[it.anchor],
                 )
             )

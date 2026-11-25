@@ -25,9 +25,7 @@ venv = ".venv"
 
 [tool.ruff.lint]
 extend-select = ["PL", "UP", "PERF", "RUF"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR2004"]
+ignore = ["PLR2004", "PLR0913"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

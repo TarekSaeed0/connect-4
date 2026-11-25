@@ -62,8 +62,13 @@ class Store:
         key = ("tree", turn.ply, depth, thumbs, self.expanded, self.collapsed, players)
 
         def build():
-            layout = build_layout(turn.search.root, depth=depth, expanded=self.expanded,
-                                  collapsed=self.collapsed, thumbs=thumbs)
+            layout = build_layout(
+                turn.search.root,
+                depth=depth,
+                expanded=self.expanded,
+                collapsed=self.collapsed,
+                thumbs=thumbs,
+            )
             return layout, tree_scene(layout, players)
 
         return key, *self.cached(key, build)
@@ -150,7 +155,9 @@ class AppState:
             return
         self.thinking = True
         try:
-            await asyncio.to_thread(session.think)  # the minimax search; may take a while
+            await asyncio.to_thread(
+                session.think
+            )  # the minimax search; may take a while
         finally:
             self.thinking = False
         self.sel_turn, self.sel_path = -1, ()
@@ -210,9 +217,15 @@ class AppState:
     def toggle_branch(self, path: tuple, currently_open: bool) -> None:
         store = self.store
         if currently_open:
-            store.collapsed, store.expanded = store.collapsed | {path}, store.expanded - {path}
+            store.collapsed, store.expanded = (
+                store.collapsed | {path},
+                store.expanded - {path},
+            )
         else:
-            store.expanded, store.collapsed = store.expanded | {path}, store.collapsed - {path}
+            store.expanded, store.collapsed = (
+                store.expanded | {path},
+                store.collapsed - {path},
+            )
         self.sel_path = path
         self.rev += 1
 
@@ -225,7 +238,9 @@ class AppState:
         self.tree_thumbs = value
 
     def zoom_by(self, direction: int) -> None:
-        i = min(range(len(ZOOM_STEPS)), key=lambda k: abs(ZOOM_STEPS[k] - self.tree_zoom))
+        i = min(
+            range(len(ZOOM_STEPS)), key=lambda k: abs(ZOOM_STEPS[k] - self.tree_zoom)
+        )
         self.tree_zoom = ZOOM_STEPS[max(0, min(len(ZOOM_STEPS) - 1, i + direction))]
 
     # ------------------------------------------------------------------
@@ -236,30 +251,54 @@ class AppState:
             return
         store, session = self.store, self.store.session
         settings = store.settings
-        if self.bench_from_current and session is not None and session.state.is_max_turn:
-            game, heuristic, start = session.game, session.heuristic, session.state
-            label = f"the current position (after move {len(session.turns)}, computer to move)"
+        computer_turns = session.computer_turns if session is not None else []
+        if session is not None and self.bench_from_current and computer_turns:
+            last = computer_turns[-1]
+            game, heuristic, start = session.game, session.heuristic, last.before
+            label = (
+                f"the position before the computer's move {last.ply} (computer to move)"
+            )
         else:
             game = Connect4Game(max_starts=True)
-            heuristic = ExplainedHeuristic(game, score_weight=settings.score_weight,
-                                           window_weight=settings.window_weights,
-                                           center_weight=settings.center_weight)
+            heuristic = ExplainedHeuristic(
+                game,
+                score_weight=settings.score_weight,
+                window_weight=settings.window_weights,
+                center_weight=settings.center_weight,
+            )
             start, label = game.initial_state(), "the empty board (computer to move)"
         job = BenchmarkJob()
         store.bench_job, store.bench_rows, store.bench_start_label = job, [], label
         self.bench_running = True
-        worker = asyncio.create_task(asyncio.to_thread(
-            run_benchmark, game, heuristic, start,
-            ab_max_k=self.bench_ab_k, plain_max_k=self.bench_plain_k,
-            repeats=self.bench_repeats, job=job, on_row=store.bench_rows.append))
+        worker = asyncio.create_task(
+            asyncio.to_thread(
+                run_benchmark,
+                game,
+                heuristic,
+                start,
+                ab_max_k=self.bench_ab_k,
+                plain_max_k=self.bench_plain_k,
+                repeats=self.bench_repeats,
+                job=job,
+                on_row=store.bench_rows.append,
+            )
+        )
         try:
             while not worker.done():  # poll: the worker thread must not touch UI state
-                self.bench_done, self.bench_total, self.bench_label = job.done, job.total, job.label
+                self.bench_done, self.bench_total, self.bench_label = (
+                    job.done,
+                    job.total,
+                    job.label,
+                )
                 self.rev += 1
                 await asyncio.sleep(0.2)
             await worker
         finally:
-            self.bench_done, self.bench_total, self.bench_label = job.done, job.total, job.label
+            self.bench_done, self.bench_total, self.bench_label = (
+                job.done,
+                job.total,
+                job.label,
+            )
             self.bench_running = False
             self.rev += 1
 
@@ -291,11 +330,18 @@ class AppState:
         store = self.store
         session = store.session if store.session and store.session.turns else None
         if session is None and not store.bench_rows:
-            self.show_toast("Nothing to export yet: play a few moves or run the benchmark first.")
+            self.show_toast(
+                "Nothing to export yet: play a few moves or run the benchmark first."
+            )
             return
         out, files = await asyncio.to_thread(
-            export.export_everything, session, list(store.bench_rows),
-            bench_label=store.bench_start_label, tree_depth=self.export_depth, thumbs=self.export_thumbs)
+            export.export_everything,
+            session,
+            list(store.bench_rows),
+            bench_label=store.bench_start_label,
+            tree_depth=self.export_depth,
+            thumbs=self.export_thumbs,
+        )
         self.show_toast(f"Saved {len(files)} files to {out}", str(out))
 
     async def export_sample_run(self) -> None:
@@ -306,7 +352,9 @@ class AppState:
 
         def work():
             out = export.new_output_dir()
-            return out, export.export_game(session, out, tree_depth=self.export_depth, thumbs=self.export_thumbs)
+            return out, export.export_game(
+                session, out, tree_depth=self.export_depth, thumbs=self.export_thumbs
+            )
 
         out, files = await asyncio.to_thread(work)
         self.show_toast(f"Saved {len(files)} files to {out}", str(out))
@@ -319,7 +367,9 @@ class AppState:
 
         def work():
             out = export.new_output_dir()
-            return out, export.export_benchmark(rows, out, start_label=self.store.bench_start_label)
+            return out, export.export_benchmark(
+                rows, out, start_label=self.store.bench_start_label
+            )
 
         out, files = await asyncio.to_thread(work)
         self.show_toast(f"Saved {len(files)} files to {out}", str(out))
@@ -328,8 +378,12 @@ class AppState:
         def work():
             out = export.new_output_dir()
             path = out / f"tree_move_{turn.ply:02d}.svg"
-            path.write_text(export.tree_figure_svg(turn, players, depth=self.tree_depth,
-                                                   thumbs=self.tree_thumbs), encoding="utf-8")
+            path.write_text(
+                export.tree_figure_svg(
+                    turn, players, depth=self.tree_depth, thumbs=self.tree_thumbs
+                ),
+                encoding="utf-8",
+            )
             return out
 
         out = await asyncio.to_thread(work)

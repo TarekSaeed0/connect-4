@@ -14,7 +14,7 @@ from minimax_engine import SearchNode
 
 from . import palette as P
 from .gfx import Circle, Curve, Label, Line, Poly, Rect, Scene, triangle
-from .model import COLS, ROWS, column_of, parse_state_str, principal_variation
+from .model import column_of, parse_state_str, principal_variation
 from .scenes import board_scene, fmt_value
 
 Path = tuple[int, ...]
@@ -88,17 +88,27 @@ class TreeLayout:
     by_path: dict[Path, NodeBox] = field(default_factory=dict)
 
 
-def _is_open(node: SearchNode, path: Path, depth: int, expanded: frozenset[Path], collapsed: frozenset[Path]) -> bool:
+def _is_open(
+    node: SearchNode,
+    path: Path,
+    depth: int,
+    expanded: frozenset[Path],
+    collapsed: frozenset[Path],
+) -> bool:
     if not node.children:
         return False
     return path in expanded or (len(path) < depth and path not in collapsed)
 
 
-def _count_visible(node: SearchNode, path: Path, depth: int, expanded, collapsed, limit: int) -> int:
+def _count_visible(
+    node: SearchNode, path: Path, depth: int, expanded, collapsed, limit: int
+) -> int:
     total = 1
     if _is_open(node, path, depth, expanded, collapsed):
         for i, child in enumerate(node.children):
-            total += _count_visible(child, path + (i,), depth, expanded, collapsed, limit)
+            total += _count_visible(
+                child, (*path, i), depth, expanded, collapsed, limit
+            )
             if total > limit:
                 return total
     return total
@@ -127,7 +137,9 @@ def build_layout(
     d = max(1, depth)
     while d > 1 and _count_visible(root, (), d, expanded, collapsed, cap) > cap:
         d -= 1
-    layout = TreeLayout(depth=d, auto_reduced=d < depth, metrics=m, root_is_max=root.is_max)
+    layout = TreeLayout(
+        depth=d, auto_reduced=d < depth, metrics=m, root_is_max=root.is_max
+    )
     on_line = principal_variation(root)
     cursor = [0.0]  # next free y (top of the next leaf row)
     max_col = [0]
@@ -140,12 +152,26 @@ def build_layout(
         slot = len(layout.boxes)
         layout.boxes.append(None)  # type: ignore[arg-type]  # keep pre-order; filled below
         if is_open:
-            child_centres = [place(child, path + (i,)) for i, child in enumerate(node.children)]
+            child_centres = [
+                place(child, (*path, i)) for i, child in enumerate(node.children)
+            ]
             if node.pruned_moves:
-                cols = tuple(c for c in (column_of(s) for s in node.pruned_moves) if c is not None)
+                cols = tuple(
+                    c
+                    for c in (column_of(s) for s in node.pruned_moves)
+                    if c is not None
+                )
                 stub_h = 26.0
-                layout.stubs.append(StubBox(path, cols, MARGIN + (col + 1) * m.col_pitch,
-                                            HEADER_H + cursor[0] + (m.row_pitch - stub_h) / 2, m.w * 0.82, stub_h))
+                layout.stubs.append(
+                    StubBox(
+                        path,
+                        cols,
+                        MARGIN + (col + 1) * m.col_pitch,
+                        HEADER_H + cursor[0] + (m.row_pitch - stub_h) / 2,
+                        m.w * 0.82,
+                        stub_h,
+                    )
+                )
                 child_centres.append(cursor[0] + m.row_pitch / 2)
                 cursor[0] += m.row_pitch * 0.62
             centre = (child_centres[0] + child_centres[-1]) / 2
@@ -154,7 +180,17 @@ def build_layout(
             centre = cursor[0] + m.row_pitch / 2
             cursor[0] += m.row_pitch
             hidden = _descendants(node) if node.children else 0
-        box = NodeBox(path, node, x, HEADER_H + centre - m.h / 2, m.w, m.h, path in on_line, is_open, hidden)
+        box = NodeBox(
+            path,
+            node,
+            x,
+            HEADER_H + centre - m.h / 2,
+            m.w,
+            m.h,
+            path in on_line,
+            is_open,
+            hidden,
+        )
         layout.boxes[slot] = box
         layout.by_path[path] = box
         return centre
@@ -172,7 +208,7 @@ def _fmt_bound(v: float) -> str:
     if v == float("inf"):
         return "∞"
     if v == float("-inf"):
-        return "−∞"
+        return "-∞"
     return fmt_value(v, signed=False)
 
 
@@ -187,9 +223,15 @@ def _abbrev(n: int) -> str:
 def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Scene:
     """Draw *layout*: legend, depth headers, edges, pruned stubs and node cards."""
     m = layout.metrics
-    legend_width = 1010 + (len(title) * 7.4 + 22 if title else 0)  # keeps the legend inside the figure
+    legend_width = 1010 + (
+        len(title) * 7.4 + 22 if title else 0
+    )  # keeps the legend inside the figure
     scene = Scene(max(layout.width, legend_width), layout.height)
-    values = [abs(b.node.value) for b in layout.boxes if b.node.value is not None and abs(b.node.value) != float("inf")]
+    values = [
+        abs(b.node.value)
+        for b in layout.boxes
+        if b.node.value is not None and abs(b.node.value) != float("inf")
+    ]
     vmax = max(values, default=1.0) or 1.0
     root_is_max = layout.root_is_max
 
@@ -199,9 +241,13 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
         scene.add(Label(x, 12, title, 13, P.INK, 700))
         x += len(title) * 7.4 + 22
     legend_y = 12
-    for up, face, text in ((True, players.computer_face, "Computer picks the highest value (MAX)"),
-                           (False, players.human_face, "You pick the lowest (MIN)")):
-        scene.add(Poly(triangle(x + 6, legend_y, 6, up=up), fill=face, stroke=P.INK, sw=1))
+    for up, face, text in (
+        (True, players.computer_face, "Computer picks the highest value (MAX)"),
+        (False, players.human_face, "You pick the lowest (MIN)"),
+    ):
+        scene.add(
+            Poly(triangle(x + 6, legend_y, 6, up=up), fill=face, stroke=P.INK, sw=1)
+        )
         scene.add(Label(x + 18, legend_y, text, 11, P.MUTED))
         x += 30 + len(text) * 5.6
     scene.add(Rect(x, legend_y - 6, 18, 12, r=2, stroke=P.FAINT, sw=1.2, dash=(3, 2.5)))
@@ -213,8 +259,14 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
         cx = MARGIN + depth * m.col_pitch
         is_max = root_is_max == (depth % 2 == 0)
         who = "Computer to move" if is_max else "You to move"
-        scene.add(Poly(triangle(cx + 7, 48, 6, up=is_max), fill=players.computer_face if is_max else players.human_face,
-                       stroke=P.INK, sw=1))
+        scene.add(
+            Poly(
+                triangle(cx + 7, 48, 6, up=is_max),
+                fill=players.computer_face if is_max else players.human_face,
+                stroke=P.INK,
+                sw=1,
+            )
+        )
         scene.add(Label(cx + 20, 42, f"Depth {depth}", 12, P.INK, 700))
         scene.add(Label(cx + 20, 58, who, 10.5, P.MUTED))
     scene.add(Line(MARGIN, HEADER_H - 8, scene.width - MARGIN, HEADER_H - 8, P.HAIR, 1))
@@ -224,18 +276,68 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
         if not box.open:
             continue
         for i, _child in enumerate(box.node.children):
-            child = layout.by_path[box.path + (i,)]
+            child = layout.by_path[(*box.path, i)]
             hot = child.on_line and box.on_line
-            scene.add(Curve(box.x + box.w, box.y + box.h / 2, child.x, child.y + child.h / 2,
-                            P.INK if hot else P.HAIR_STRONG, 3 if hot else 1.3))
+            scene.add(
+                Curve(
+                    box.x + box.w,
+                    box.y + box.h / 2,
+                    child.x,
+                    child.y + child.h / 2,
+                    P.INK if hot else P.HAIR_STRONG,
+                    3 if hot else 1.3,
+                )
+            )
     for stub in layout.stubs:
         parent = layout.by_path[stub.parent]
-        scene.add(Line(parent.x + parent.w, parent.y + parent.h / 2, stub.x, stub.y + stub.h / 2, P.FAINT, 1.2, dash=(4, 3)))
-        scene.add(Rect(stub.x, stub.y, stub.w, stub.h, r=4, fill=P.PAPER_TINT, stroke=P.FAINT, sw=1.2, dash=(4, 3)))
-        scene.add(Line(stub.x + 8, stub.y + stub.h / 2 - 4, stub.x + 16, stub.y + stub.h / 2 + 4, P.MUTED, 1.4))
-        scene.add(Line(stub.x + 8, stub.y + stub.h / 2 + 4, stub.x + 16, stub.y + stub.h / 2 - 4, P.MUTED, 1.4))
+        scene.add(
+            Line(
+                parent.x + parent.w,
+                parent.y + parent.h / 2,
+                stub.x,
+                stub.y + stub.h / 2,
+                P.FAINT,
+                1.2,
+                dash=(4, 3),
+            )
+        )
+        scene.add(
+            Rect(
+                stub.x,
+                stub.y,
+                stub.w,
+                stub.h,
+                r=4,
+                fill=P.PAPER_TINT,
+                stroke=P.FAINT,
+                sw=1.2,
+                dash=(4, 3),
+            )
+        )
+        scene.add(
+            Line(
+                stub.x + 8,
+                stub.y + stub.h / 2 - 4,
+                stub.x + 16,
+                stub.y + stub.h / 2 + 4,
+                P.MUTED,
+                1.4,
+            )
+        )
+        scene.add(
+            Line(
+                stub.x + 8,
+                stub.y + stub.h / 2 + 4,
+                stub.x + 16,
+                stub.y + stub.h / 2 - 4,
+                P.MUTED,
+                1.4,
+            )
+        )
         cols = ", ".join(str(c + 1) for c in stub.columns)
-        scene.add(Label(stub.x + 24, stub.y + stub.h / 2, f"pruned: col {cols}", 10, P.MUTED))
+        scene.add(
+            Label(stub.x + 24, stub.y + stub.h / 2, f"pruned: col {cols}", 10, P.MUTED)
+        )
 
     # --- node cards ----------------------------------------------------------
     for box in layout.boxes:
@@ -244,8 +346,18 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
         fill = P.INK if terminal else P.PAPER if not n.is_leaf else P.PAPER_TINT
         text_col = "#FFFFFF" if terminal else P.INK
         sub_col = "#C5CCE0" if terminal else P.FAINT
-        scene.add(Rect(box.x, box.y, box.w, box.h, r=3 if n.is_leaf else 9, fill=fill,
-                       stroke=P.INK if box.on_line else P.HAIR_STRONG, sw=2.4 if box.on_line else 1.1))
+        scene.add(
+            Rect(
+                box.x,
+                box.y,
+                box.w,
+                box.h,
+                r=3 if n.is_leaf else 9,
+                fill=fill,
+                stroke=P.INK if box.on_line else P.HAIR_STRONG,
+                sw=2.4 if box.on_line else 1.1,
+            )
+        )
         text_x = box.x + 10
         if m.thumb_cell:
             parsed = parse_state_str(n.state_str) if n.state_str else None
@@ -255,9 +367,20 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
                 text_x = box.x + 7 + mini.width + 9
         face = players.computer_face if n.is_max else players.human_face
         tcy = box.y + (14 if not m.thumb_cell else 18)
-        scene.add(Poly(triangle(text_x + 5, tcy, 5, up=n.is_max), fill=face, stroke="#FFFFFF" if terminal else P.INK, sw=1))
+        scene.add(
+            Poly(
+                triangle(text_x + 5, tcy, 5, up=n.is_max),
+                fill=face,
+                stroke="#FFFFFF" if terminal else P.INK,
+                sw=1,
+            )
+        )
         scene.add(Label(text_x + 15, tcy, _short_move(n.move), 12, text_col, 600))
-        scene.add(Label(box.x + box.w - 9, tcy, fmt_value(n.value), 12.5, text_col, 700, "end"))
+        scene.add(
+            Label(
+                box.x + box.w - 9, tcy, fmt_value(n.value), 12.5, text_col, 700, "end"
+            )
+        )
         alpha_beta = f"α {_fmt_bound(n.alpha)}   β {_fmt_bound(n.beta)}"
         if n.is_leaf:
             alpha_beta = "game over" if terminal else "heuristic"
