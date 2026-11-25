@@ -41,6 +41,7 @@ class ZoomState:
     """The tree viewer's real scale as reported by Flet (1.0 = as drawn)."""
 
     scale: float = 1.0
+    translation_x: float = 0.0
 
 
 class Store:
@@ -104,7 +105,7 @@ class AppState:
     sel_path: tuple = ()
     tree_depth: int = 2
     tree_zoom: float = 1.0
-    tree_thumbs: bool = False
+    tree_thumbs: bool = True
     # --- benchmark ---
     bench_ab_k: int = 6
     bench_plain_k: int = 5
@@ -261,8 +262,9 @@ class AppState:
     def set_thumbs(self, value: bool) -> None:
         self.tree_thumbs = value
 
-    def transform_changed(self, scale: float) -> None:
-        self.store.zoom.scale = scale
+    def transform_changed(self, scale: float, translation_x: float) -> None:
+        z = self.store.zoom
+        z.scale, z.translation_x = scale, translation_x
 
     async def zoom_viewer(self, factor: float) -> None:
         viewer = self.store.viewer.current

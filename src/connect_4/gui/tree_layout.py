@@ -167,19 +167,22 @@ def build_layout(
                     for c in (column_of(s) for s in node.pruned_moves)
                     if c is not None
                 )
-                stub_h = 26.0
+                stub_h, stub_space = (
+                    26.0,
+                    34.0,
+                )  # the box, and the row space reserved for it
                 layout.stubs.append(
                     StubBox(
                         path,
                         cols,
                         MARGIN + (col + 1) * m.col_pitch,
-                        header_h + cursor[0] + (m.row_pitch - stub_h) / 2,
-                        m.w * 0.82,
+                        header_h + cursor[0] + (stub_space - stub_h) / 2,
+                        m.w,
                         stub_h,
                     )
                 )
-                child_centres.append(cursor[0] + m.row_pitch / 2)
-                cursor[0] += m.row_pitch * 0.62
+                child_centres.append(cursor[0] + stub_space / 2)
+                cursor[0] += stub_space
             centre = (child_centres[0] + child_centres[-1]) / 2
             hidden = 0
         else:
@@ -361,10 +364,8 @@ def tree_scene(
                 1.4,
             )
         )
-        cols = ", ".join(str(c + 1) for c in stub.columns)
-        scene.add(
-            Label(stub.x + 24, stub.y + stub.h / 2, f"pruned: col {cols}", 10, P.MUTED)
-        )
+        text = "pruned: " + ", ".join(str(c + 1) for c in stub.columns)
+        scene.add(Label(stub.x + 24, stub.y + stub.h / 2, text, 10, P.MUTED))
 
     # --- node cards ----------------------------------------------------------
     for box in layout.boxes:
@@ -428,4 +429,39 @@ def tree_scene(
         if not box.open:
             scene.add(Line(cx, cy - 3.5, cx, cy + 3.5, P.INK, 1.6))
             scene.add(Label(cx + 13, cy, f"+{_abbrev(box.hidden)}", 10, P.MUTED))
+    return scene
+
+
+def depth_header_scene(
+    layout: TreeLayout,
+    players: P.Players,
+    *,
+    scale: float,
+    tx: float,
+    width: float = 2400,
+) -> Scene:
+    """Column headers positioned to follow a panned / zoomed tree.
+
+    A card column at scene x appears at ``scale * x + tx``. Text keeps a fixed
+    size; only the positions move.
+    """
+    m = layout.metrics
+    scene = Scene(width, 40)
+    for depth in range(max((len(b.path) for b in layout.boxes), default=0) + 1):
+        x = (MARGIN + depth * m.col_pitch) * scale + tx
+        if x < -260 or x > width:
+            continue  # off-screen: nothing to draw
+        is_max = layout.root_is_max == (depth % 2 == 0)
+        who = "Computer to move" if is_max else "You to move"
+        scene.add(
+            Poly(
+                triangle(x + 7, 19, 6, up=is_max),
+                fill=players.computer_face if is_max else players.human_face,
+                stroke=P.INK,
+                sw=1,
+            )
+        )
+        scene.add(Label(x + 20, 12, f"Depth {depth}", 12, P.INK, 700))
+        scene.add(Label(x + 20, 27, who, 10.5, P.MUTED))
+    scene.add(Line(0, 39, width, 39, P.HAIR, 1))
     return scene

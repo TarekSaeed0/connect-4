@@ -8,7 +8,7 @@ from .gfx import to_flet_shapes
 from .model import find_fours, grid_to_state, parse_state_str
 from .scenes import board_scene, breakdown_scene, fmt_count, fmt_time, fmt_value
 from .state import MIN_SCALE, MAX_SCALE, ZoomState, AppState
-from .tree_layout import tree_legend_scene
+from .tree_layout import tree_legend_scene, depth_header_scene
 from .widgets import (
     canvas,
     card,
@@ -30,6 +30,18 @@ def ZoomReadout(zoom: ZoomState):
         content=txt(f"{round(zoom.scale * 100)}%", 13, 600),
         width=48,
         alignment=ft.Alignment.CENTER,
+    )
+
+
+@ft.component
+def DepthHeaders(zoom: ZoomState, layout, players):
+    # Reads the zoom state, so only this strip redraws while you pan or zoom.
+    scene = depth_header_scene(layout, players, scale=zoom.scale, tx=zoom.translation_x)
+    return ft.Container(
+        height=scene.height,
+        bgcolor=P.VELLUM,
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        content=canvas(scene),
     )
 
 
@@ -231,7 +243,10 @@ def TreeScreen(state: AppState):
             min_scale=MIN_SCALE,
             max_scale=MAX_SCALE,
             boundary_margin=ft.Margin.all(300),
-            on_transform_changed=lambda e: state.transform_changed(e.scale),
+            on_transform_changed=lambda e: state.transform_changed(
+                e.scale, e.translation_x
+            ),
+            interaction_update_interval=10,
             content=stage,
         ),
     )
@@ -239,7 +254,17 @@ def TreeScreen(state: AppState):
     return ft.Row(
         [
             ft.Column(
-                [selector, toolbar, summary, canvas(tree_legend_scene(players)), area],
+                [
+                    selector,
+                    toolbar,
+                    summary,
+                    canvas(tree_legend_scene(players)),
+                    ft.Column(
+                        [DepthHeaders(state.store.zoom, layout, players), area],
+                        spacing=0,
+                        expand=True,
+                    ),
+                ],
                 expand=True,
                 spacing=10,
             ),

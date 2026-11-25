@@ -50,7 +50,7 @@ class BenchmarkRow:
     value: float
 
 
-def benchmark[State, Move](  # noqa: PLR0913
+def benchmark[State, Move](
     game: Game[State, Move],
     heuristic: Heuristic[State],
     state: State,
