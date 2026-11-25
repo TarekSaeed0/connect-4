@@ -509,7 +509,7 @@ def SidePanel(state: AppState):
                 icon=ft.Icons.STOP if state.autoplay else ft.Icons.FAST_FORWARD,
                 disabled=(busy and not state.autoplay) or session.is_over,
             ),
-            ft.TextButton("New game", on_click=state.new_game, disabled=busy),
+            ft.TextButton("New game", on_click=state.new_game),
         ],
         spacing=8,
         tight=True,

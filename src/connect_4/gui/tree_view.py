@@ -1,12 +1,14 @@
 """Search tree screen: pan/zoom the minimax tree and inspect any node."""
 
 import flet as ft
+import flet.canvas as cv
 
 from . import palette as P
 from .gfx import to_flet_shapes
 from .model import find_fours, grid_to_state, parse_state_str
 from .scenes import board_scene, breakdown_scene, fmt_count, fmt_time, fmt_value
-from .state import AppState
+from .state import MIN_SCALE, MAX_SCALE, ZoomState, AppState
+from .tree_layout import tree_legend_scene
 from .widgets import (
     canvas,
     card,
@@ -20,7 +22,15 @@ from .widgets import (
     stepper,
     txt,
 )
-import flet.canvas as cv
+
+
+@ft.component
+def ZoomReadout(zoom: ZoomState):
+    return ft.Container(
+        content=txt(f"{round(zoom.scale * 100)}%", 13, 600),
+        width=48,
+        alignment=ft.Alignment.CENTER,
+    )
 
 
 @ft.component
@@ -49,7 +59,7 @@ def TreeScreen(state: AppState):
     key, layout, scene = state.store.tree_view(
         turn, players, state.tree_depth, state.tree_thumbs
     )
-    zoom = state.tree_zoom
+    zoom = 1.0
     shapes = state.store.cached(
         ("shapes", key, zoom), lambda: to_flet_shapes(scene, zoom)
     )
@@ -150,6 +160,15 @@ def TreeScreen(state: AppState):
         )
     selector = ft.Row(chips, spacing=8, scroll=ft.ScrollMode.AUTO)
 
+    async def zoom_in():
+        await state.zoom_viewer(1.25)
+
+    async def zoom_out():
+        await state.zoom_viewer(0.8)
+
+    async def reset_view():
+        await state.reset_viewer()
+
     # --- toolbar -----------------------------------------------------------
     depth_max = max(turn.depth or 1, 1)
     toolbar = ft.Row(
@@ -163,16 +182,10 @@ def TreeScreen(state: AppState):
                 on_change=lambda e: state.set_thumbs(e.control.value),
             ),
             ft.Container(width=8),
-            icon_button(
-                ft.Icons.REMOVE,
-                "Zoom out",
-                lambda: state.zoom_by(-1),
-                disabled=zoom <= 0.5,
-            ),
-            txt(f"{round(zoom * 100)}%", 13, 600),
-            icon_button(
-                ft.Icons.ADD, "Zoom in", lambda: state.zoom_by(1), disabled=zoom >= 1.5
-            ),
+            icon_button(ft.Icons.REMOVE, "Zoom out", zoom_out),
+            ZoomReadout(state.store.zoom),
+            icon_button(ft.Icons.ADD, "Zoom in", zoom_in),
+            icon_button(ft.Icons.FIT_SCREEN, "Reset view", reset_view),
             ft.Container(expand=True),
             secondary_button(
                 "Save as SVG",
@@ -211,16 +224,25 @@ def TreeScreen(state: AppState):
         border=ft.Border.all(1, P.HAIR),
         border_radius=10,
         clip_behavior=ft.ClipBehavior.HARD_EDGE,
-        content=ft.Column(
-            [ft.Row([stage], scroll=ft.ScrollMode.ALWAYS)],
-            scroll=ft.ScrollMode.ALWAYS,
+        content=ft.InteractiveViewer(
+            ref=state.store.viewer,
             expand=True,
+            constrained=False,
+            min_scale=MIN_SCALE,
+            max_scale=MAX_SCALE,
+            boundary_margin=ft.Margin.all(300),
+            on_transform_changed=lambda e: state.transform_changed(e.scale),
+            content=stage,
         ),
     )
 
     return ft.Row(
         [
-            ft.Column([selector, toolbar, summary, area], expand=True, spacing=10),
+            ft.Column(
+                [selector, toolbar, summary, canvas(tree_legend_scene(players)), area],
+                expand=True,
+                spacing=10,
+            ),
             ft.Container(
                 width=330, content=Inspector(state, turn, layout, chosen, session)
             ),

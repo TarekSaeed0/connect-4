@@ -52,7 +52,7 @@ class Settings:
     human_color: str = "red"
     use_alpha_beta: bool = True
     record_tree: bool = True  # required for the tree view and the report figures
-    console_trace: bool = True  # also print each tree to the console
+    console_trace: bool = False  # also print each tree to the console
     score_weight: float = 100.0
     window_weights: tuple[float, float, float] = DEFAULT_WINDOW_WEIGHTS
     center_weight: float = 0.5

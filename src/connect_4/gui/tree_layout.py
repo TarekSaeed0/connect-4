@@ -85,6 +85,7 @@ class TreeLayout:
     auto_reduced: bool = False
     metrics: Metrics = COMPACT
     root_is_max: bool = True
+    header_h: float = HEADER_H
     by_path: dict[Path, NodeBox] = field(default_factory=dict)
 
 
@@ -131,6 +132,7 @@ def build_layout(
     collapsed: frozenset[Path] = frozenset(),
     thumbs: bool = False,
     cap: int = 450,
+    header_h: float = HEADER_H,
 ) -> TreeLayout:
     """Place the visible part of *root*'s tree.  Lowers *depth* if more than *cap* cards would show."""
     m = WITH_BOARDS if thumbs else COMPACT
@@ -138,7 +140,11 @@ def build_layout(
     while d > 1 and _count_visible(root, (), d, expanded, collapsed, cap) > cap:
         d -= 1
     layout = TreeLayout(
-        depth=d, auto_reduced=d < depth, metrics=m, root_is_max=root.is_max
+        depth=d,
+        auto_reduced=d < depth,
+        metrics=m,
+        root_is_max=root.is_max,
+        header_h=header_h,
     )
     on_line = principal_variation(root)
     cursor = [0.0]  # next free y (top of the next leaf row)
@@ -167,7 +173,7 @@ def build_layout(
                         path,
                         cols,
                         MARGIN + (col + 1) * m.col_pitch,
-                        HEADER_H + cursor[0] + (m.row_pitch - stub_h) / 2,
+                        header_h + cursor[0] + (m.row_pitch - stub_h) / 2,
                         m.w * 0.82,
                         stub_h,
                     )
@@ -184,7 +190,7 @@ def build_layout(
             path,
             node,
             x,
-            HEADER_H + centre - m.h / 2,
+            header_h + centre - m.h / 2,
             m.w,
             m.h,
             path in on_line,
@@ -197,7 +203,7 @@ def build_layout(
 
     place(root, ())
     layout.width = MARGIN * 2 + (max_col[0] + 1) * m.col_pitch - m.col_gap + 24
-    layout.height = HEADER_H + cursor[0] + MARGIN
+    layout.height = header_h + cursor[0] + MARGIN
     return layout
 
 
@@ -220,7 +226,44 @@ def _abbrev(n: int) -> str:
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
 
 
-def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Scene:
+def _draw_legend(
+    scene: Scene, players: P.Players, title: str = "", *, y: float = 12, note: str = ""
+) -> None:
+    x = MARGIN
+    if title:
+        scene.add(Label(x, y, title, 13, P.INK, 700))
+        x += len(title) * 7.4 + 22
+    for up, face, text in (
+        (True, players.computer_face, "Computer picks the highest value (MAX)"),
+        (False, players.human_face, "You pick the lowest (MIN)"),
+    ):
+        scene.add(Poly(triangle(x + 6, y, 6, up=up), fill=face, stroke=P.INK, sw=1))
+        scene.add(Label(x + 18, y, text, 11, P.MUTED))
+        x += 30 + len(text) * 5.6
+    scene.add(Rect(x, y - 6, 18, 12, r=2, stroke=P.FAINT, sw=1.2, dash=(3, 2.5)))
+    scene.add(Label(x + 26, y, "Pruned by alpha-beta", 11, P.MUTED))
+    x += 40 + 20 * 5.6
+    scene.add(Line(x, y, x + 22, y, P.INK, 3))
+    scene.add(Label(x + 30, y, "Line the computer chose", 11, P.MUTED))
+    if note:
+        scene.add(Label(x + 30 + 24 * 5.6, y, note, 11, P.MUTED))
+
+
+def tree_legend_scene(players: P.Players) -> Scene:
+    """The legend on its own, shown fixed above the pannable tree in the app."""
+    scene = Scene(1250, 26)
+    _draw_legend(
+        scene,
+        players,
+        y=13,
+        note="Columns left to right are successive moves (depth 0, 1, 2…)",
+    )
+    return scene
+
+
+def tree_scene(
+    layout: TreeLayout, players: P.Players, *, title: str = "", header=True
+) -> Scene:
     """Draw *layout*: legend, depth headers, edges, pruned stubs and node cards."""
     m = layout.metrics
     legend_width = 1010 + (
@@ -235,41 +278,25 @@ def tree_scene(layout: TreeLayout, players: P.Players, *, title: str = "") -> Sc
     vmax = max(values, default=1.0) or 1.0
     root_is_max = layout.root_is_max
 
-    # --- legend + column headers ------------------------------------------
-    x = MARGIN
-    if title:
-        scene.add(Label(x, 12, title, 13, P.INK, 700))
-        x += len(title) * 7.4 + 22
-    legend_y = 12
-    for up, face, text in (
-        (True, players.computer_face, "Computer picks the highest value (MAX)"),
-        (False, players.human_face, "You pick the lowest (MIN)"),
-    ):
-        scene.add(
-            Poly(triangle(x + 6, legend_y, 6, up=up), fill=face, stroke=P.INK, sw=1)
-        )
-        scene.add(Label(x + 18, legend_y, text, 11, P.MUTED))
-        x += 30 + len(text) * 5.6
-    scene.add(Rect(x, legend_y - 6, 18, 12, r=2, stroke=P.FAINT, sw=1.2, dash=(3, 2.5)))
-    scene.add(Label(x + 26, legend_y, "Pruned by alpha-beta", 11, P.MUTED))
-    x += 40 + 20 * 5.6
-    scene.add(Line(x, legend_y, x + 22, legend_y, P.INK, 3))
-    scene.add(Label(x + 30, legend_y, "Line the computer chose", 11, P.MUTED))
-    for depth in range(max((len(b.path) for b in layout.boxes), default=0) + 1):
-        cx = MARGIN + depth * m.col_pitch
-        is_max = root_is_max == (depth % 2 == 0)
-        who = "Computer to move" if is_max else "You to move"
-        scene.add(
-            Poly(
-                triangle(cx + 7, 48, 6, up=is_max),
-                fill=players.computer_face if is_max else players.human_face,
-                stroke=P.INK,
-                sw=1,
+    if header:
+        _draw_legend(scene, players, title)
+        for depth in range(max((len(b.path) for b in layout.boxes), default=0) + 1):
+            cx = MARGIN + depth * m.col_pitch
+            is_max = root_is_max == (depth % 2 == 0)
+            who = "Computer to move" if is_max else "You to move"
+            scene.add(
+                Poly(
+                    triangle(cx + 7, 48, 6, up=is_max),
+                    fill=players.computer_face if is_max else players.human_face,
+                    stroke=P.INK,
+                    sw=1,
+                )
             )
+            scene.add(Label(cx + 20, 42, f"Depth {depth}", 12, P.INK, 700))
+            scene.add(Label(cx + 20, 58, who, 10.5, P.MUTED))
+        scene.add(
+            Line(MARGIN, HEADER_H - 8, scene.width - MARGIN, HEADER_H - 8, P.HAIR, 1)
         )
-        scene.add(Label(cx + 20, 42, f"Depth {depth}", 12, P.INK, 700))
-        scene.add(Label(cx + 20, 58, who, 10.5, P.MUTED))
-    scene.add(Line(MARGIN, HEADER_H - 8, scene.width - MARGIN, HEADER_H - 8, P.HAIR, 1))
 
     # --- edges (under the cards) ------------------------------------------
     for box in layout.boxes:

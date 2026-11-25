@@ -31,7 +31,16 @@ from .model import (
 from .tree_layout import build_layout, tree_scene
 
 SCREENS = ("play", "tree", "bench", "report")
-ZOOM_STEPS = (0.5, 0.65, 0.8, 1.0, 1.25, 1.5)
+
+MIN_SCALE, MAX_SCALE = 0.3, 3.0
+
+
+@ft.observable
+@dataclass
+class ZoomState:
+    """The tree viewer's real scale as reported by Flet (1.0 = as drawn)."""
+
+    scale: float = 1.0
 
 
 class Store:
@@ -45,6 +54,10 @@ class Store:
         self.bench_job: BenchmarkJob | None = None
         self.expanded: frozenset = frozenset()  # tree branches opened by hand
         self.collapsed: frozenset = frozenset()  # tree branches closed by hand
+        self.viewer = ft.Ref[
+            ft.InteractiveViewer
+        ]()  # handle to the tree's pan/zoom viewer
+        self.zoom = ZoomState()
         self._cache: OrderedDict = OrderedDict()
 
     def cached(self, key, factory):
@@ -68,8 +81,9 @@ class Store:
                 expanded=self.expanded,
                 collapsed=self.collapsed,
                 thumbs=thumbs,
+                header_h=14,
             )
-            return layout, tree_scene(layout, players)
+            return layout, tree_scene(layout, players, header=False)
 
         return key, *self.cached(key, build)
 
@@ -82,6 +96,7 @@ class AppState:
     store: Store = field(default_factory=Store)
     # --- play ---
     thinking: bool = False
+    search_id: int = 0
     autoplay: bool = False
     show_advanced: bool = False
     # --- tree ---
@@ -133,6 +148,8 @@ class AppState:
     # Playing
     # ------------------------------------------------------------------
     async def start_game(self) -> None:
+        self.search_id += 1
+        self.thinking = False
         self.store.session = GameSession(self.store.settings)
         self.sel_turn, self.sel_path = -1, ()
         self.store.expanded = self.store.collapsed = frozenset()
@@ -153,13 +170,18 @@ class AppState:
         session = self.store.session
         if session is None or session.is_over or not session.state.is_max_turn:
             return
+        self.search_id += 1
+        mine = self.search_id
         self.thinking = True
         try:
             await asyncio.to_thread(
                 session.think
-            )  # the minimax search; may take a while
+            )  # runs on this game's own session object
         finally:
-            self.thinking = False
+            if self.search_id == mine:  # a newer game may own the flag now
+                self.thinking = False
+        if self.store.session is not session or self.search_id != mine:
+            return  # the game was replaced while searching: discard this result
         self.sel_turn, self.sel_path = -1, ()
         self.store.expanded = self.store.collapsed = frozenset()
         self.rev += 1
@@ -195,6 +217,8 @@ class AppState:
 
     def new_game(self) -> None:
         self.autoplay = False
+        self.search_id += 1  # orphan any search still running
+        self.thinking = False
         self.store.session = None
         self.rev += 1
 
@@ -237,11 +261,18 @@ class AppState:
     def set_thumbs(self, value: bool) -> None:
         self.tree_thumbs = value
 
-    def zoom_by(self, direction: int) -> None:
-        i = min(
-            range(len(ZOOM_STEPS)), key=lambda k: abs(ZOOM_STEPS[k] - self.tree_zoom)
-        )
-        self.tree_zoom = ZOOM_STEPS[max(0, min(len(ZOOM_STEPS) - 1, i + direction))]
+    def transform_changed(self, scale: float) -> None:
+        self.store.zoom.scale = scale
+
+    async def zoom_viewer(self, factor: float) -> None:
+        viewer = self.store.viewer.current
+        if viewer is not None:
+            await viewer.zoom(factor)  # the viewer reports the new scale itself
+
+    async def reset_viewer(self) -> None:
+        viewer = self.store.viewer.current
+        if viewer is not None:
+            await viewer.reset()
 
     # ------------------------------------------------------------------
     # Benchmark
